@@ -392,11 +392,12 @@
 
   // ─── Download ───
   downloadBtn.addEventListener('click', function() {
-    if (!currentBlob) return;
-    const ext = formatSelect.value.split('/')[1];
+    if (!currentBlob || !sourceFile) return;
+    const ext  = formatSelect.value.split('/')[1];
+    const name = sourceFile.name.replace(/\.[^.]+$/, '') + '.' + ext;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(currentBlob);
-    a.download = `compressed.${ext}`;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
