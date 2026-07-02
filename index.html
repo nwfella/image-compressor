@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local Image Compressor &amp; Format Converter</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0d1117; color: #e6edf3; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .app {
+    max-width: 1000px; width: 100%; padding: 24px 16px;
+  }
+  h1 {
+    font-size: 26px; font-weight: 600; margin-bottom: 4px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .subtitle { color: #8b949e; font-size: 14px; margin-bottom: 24px; }
+  .subtitle span { color: #58a6ff; }
+
+  /* ── Drop Zone ── */
+  #dropZone {
+    border: 2px dashed #30363d; border-radius: 12px;
+    padding: 48px 24px; text-align: center; cursor: pointer;
+    transition: border-color .2s, background .2s;
+    background: #161b22; position: relative;
+  }
+  #dropZone:hover { border-color: #58a6ff; background: #1c2128; }
+  #dropZone.dragover { border-color: #58a6ff; background: #1c2128; }
+  #dropZone.has-image {
+    padding: 0; border-color: #30363d; cursor: default;
+    background: transparent; border-style: solid;
+  }
+  .drop-icon { font-size: 42px; line-height: 1; color: #58a6ff; }
+  .drop-label { font-size: 15px; margin-top: 12px; }
+  .drop-hint { font-size: 12px; color: #8b949e; margin-top: 6px; }
+  #fileInput { display: none; }
+
+  /* ── Image Display ── */
+  .image-area { display: none; margin-top: 20px; }
+  .image-area.visible { display: block; }
+
+  .split-container {
+    position: relative; width: 100%; overflow: hidden;
+    border-radius: 10px; background: #0d1117;
+    border: 1px solid #30363d; user-select: none;
+  }
+  .split-images {
+    position: relative; width: 100%; height: 0; padding-bottom: 66.67%;
+    background: repeating-conic-gradient(#1c2128 0% 25%, #0d1117 0% 50%) 0 0 / 24px 24px;
+  }
+  .split-images img {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    object-fit: contain;
+  }
+  #originalWrap {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    overflow: hidden; resize: none; z-index: 2;
+  }
+  #originalImg { display: block; }
+  #compressedImg { z-index: 1; }
+
+  /* ── Split Labels ── */
+  .split-label {
+    position: absolute; bottom: 10px; z-index: 11;
+    font-size: 11px; font-weight: 600; padding: 3px 10px;
+    border-radius: 4px; letter-spacing: .03em;
+    pointer-events: none; user-select: none;
+  }
+  .label-left {
+    left: 10px;
+    background: rgba(13,17,23,.75); color: #58a6ff;
+    backdrop-filter: blur(4px);
+  }
+  .label-right {
+    right: 10px;
+    background: rgba(13,17,23,.75); color: #3fb950;
+    backdrop-filter: blur(4px);
+  }
+
+  /* ── Slider Handle ── */
+  .split-handle {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 4px;
+    background: #fff; cursor: ew-resize; z-index: 10;
+    transform: translateX(-50%);
+    box-shadow: 0 0 6px rgba(0,0,0,.6);
+  }
+  .split-handle::before {
+    content: '⟷'; position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    background: #fff; color: #0d1117; font-size: 12px; font-weight: 700;
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 8px rgba(0,0,0,.5);
+  }
+
+  /* ── Info Bar ── */
+  .info-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 0 8px; font-size: 13px; color: #8b949e;
+    flex-wrap: wrap; gap: 4px 12px;
+  }
+  .info-bar .original-size { color: #58a6ff; }
+  .info-bar .compressed-size { color: #3fb950; }
+  .info-bar .savings { color: #d29922; font-weight: 600; }
+
+  /* ── Controls ── */
+  .controls {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 14px; background: #161b22; border-radius: 10px;
+    padding: 18px 20px; border: 1px solid #30363d;
+    margin-top: 12px;
+  }
+  .control-group { display: flex; flex-direction: column; gap: 6px; }
+  .control-group.full-width { grid-column: 1 / -1; }
+  .control-group label {
+    font-size: 12px; font-weight: 500; color: #8b949e;
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .control-group .row {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .control-group input[type="range"] {
+    flex: 1; -webkit-appearance: none; appearance: none;
+    height: 4px; border-radius: 2px; background: #30363d; outline: none;
+  }
+  .control-group input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #58a6ff; cursor: pointer; border: none;
+  }
+  .control-group input[type="range"]::-moz-range-thumb {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #58a6ff; cursor: pointer; border: none;
+  }
+  .val { font-size: 13px; color: #e6edf3; min-width: 40px; font-weight: 600; text-align: right; }
+  .val.bytes { min-width: 64px; font-size: 12px; color: #8b949e; font-weight: 400; }
+
+  select {
+    background: #0d1117; color: #e6edf3; border: 1px solid #30363d;
+    border-radius: 6px; padding: 6px 10px; font-size: 13px;
+    cursor: pointer; outline: none;
+  }
+  select:focus { border-color: #58a6ff; }
+
+  .btn {
+    grid-column: 1 / -1;
+    background: #238636; color: #fff; border: none; border-radius: 8px;
+    padding: 12px; font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: background .15s; margin-top: 4px;
+  }
+  .btn:hover { background: #2ea043; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; background: #238636; }
+
+  /* ── Reset Link ── */
+  .reset-link {
+    text-align: center; margin-top: 14px;
+  }
+  .reset-link a {
+    color: #8b949e; font-size: 12px; cursor: pointer; text-decoration: none;
+  }
+  .reset-link a:hover { color: #58a6ff; text-decoration: underline; }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .controls { grid-template-columns: 1fr; }
+    h1 { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+    Image Compressor
+  </h1>
+  <p class="subtitle">100% local · everything stays in your RAM · <span>no uploads</span></p>
+
+  <!-- Drop Zone -->
+  <div id="dropZone">
+    <div class="drop-icon">🖼️</div>
+    <div class="drop-label">Drag &amp; drop an image here</div>
+    <div class="drop-hint">or click to browse · PNG, JPEG, WebP</div>
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp">
+  </div>
+
+  <!-- Image Area (shown after drop) -->
+  <div class="image-area" id="imageArea">
+    <div class="split-container">
+      <div class="split-images" id="splitImages">
+        <div id="originalWrap">
+          <img id="originalImg" alt="Original" draggable="false">
+          <span class="split-label label-left">Original</span>
+        </div>
+        <img id="compressedImg" alt="Compressed preview" draggable="false">
+        <span class="split-label label-right">Compressed</span>
+        <div class="split-handle" id="splitHandle"></div>
+      </div>
+    </div>
+
+    <div class="info-bar">
+      <span>Original: <span class="original-size" id="origSize">—</span></span>
+      <span>Compressed: <span class="compressed-size" id="compSize">—</span></span>
+      <span>Savings: <span class="savings" id="savings">—</span></span>
+    </div>
+
+    <div class="controls">
+      <div class="control-group">
+        <label>Format</label>
+        <select id="formatSelect">
+          <option value="image/jpeg">JPEG</option>
+          <option value="image/png">PNG</option>
+          <option value="image/webp">WebP</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Quality</label>
+        <div class="row">
+          <input type="range" id="qualitySlider" min="1" max="100" value="80">
+          <span class="val" id="qualityVal">80%</span>
+        </div>
+      </div>
+      <div class="control-group full-width">
+        <label>Estimated output size</label>
+        <div class="row">
+          <input type="range" id="sizeGuessBar" min="0" max="100" value="0" disabled>
+          <span class="val bytes" id="sizeGuess">—</span>
+        </div>
+      </div>
+      <button class="btn" id="downloadBtn">⬇ Download Compressed Image</button>
+    </div>
+
+    <div class="reset-link"><a id="resetLink">← Start over with a different image</a></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ─── DOM refs ───
+  const dropZone        = document.getElementById('dropZone');
+  const fileInput       = document.getElementById('fileInput');
+  const imageArea       = document.getElementById('imageArea');
+  const originalImg     = document.getElementById('originalImg');
+  const originalWrap    = document.getElementById('originalWrap');
+  const compressedImg   = document.getElementById('compressedImg');
+  const splitHandle     = document.getElementById('splitHandle');
+  const splitImages     = document.getElementById('splitImages');
+  const formatSelect    = document.getElementById('formatSelect');
+  const qualitySlider   = document.getElementById('qualitySlider');
+  const qualityVal      = document.getElementById('qualityVal');
+  const origSize        = document.getElementById('origSize');
+  const compSize        = document.getElementById('compSize');
+  const savings         = document.getElementById('savings');
+  const sizeGuessBar    = document.getElementById('sizeGuessBar');
+  const sizeGuess       = document.getElementById('sizeGuess');
+  const downloadBtn     = document.getElementById('downloadBtn');
+  const resetLink       = document.getElementById('resetLink');
+
+  // ─── State ───
+  let sourceFile   = null;   // the original File
+  let sourceDataURL = null;  // data: URL of original
+  let currentBlob  = null;   // latest compressed blob
+
+  // ─── Split slider ───
+  let isDragging = false;
+
+  function setSplit(pct) {
+    pct = Math.max(5, Math.min(95, pct));
+    splitHandle.style.left = pct + '%';
+    originalWrap.style.clipPath = `inset(0 ${100-pct}% 0 0)`;
+  }
+
+  function onSplitStart(e) {
+    isDragging = true;
+    const rect = splitImages.getBoundingClientRect();
+    const onMove = (ev) => {
+      if (!isDragging) return;
+      const x = (ev.clientX || ev.touches?.[0]?.clientX) - rect.left;
+      setSplit((x / rect.width) * 100);
+    };
+    const onEnd = () => { isDragging = false; };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onEnd, { once: true });
+    document.addEventListener('touchmove', onMove, { passive: true });
+    document.addEventListener('touchend', onEnd, { once: true });
+  }
+
+  splitHandle.addEventListener('mousedown', onSplitStart);
+  splitHandle.addEventListener('touchstart', onSplitStart, { passive: true });
+
+  // ─── File handling ───
+  function handleFile(file) {
+    if (!file || !file.type.match(/^(image\/jpeg|image\/png|image\/webp)$/)) {
+      alert('Please drop a PNG, JPEG, or WebP image.');
+      return;
+    }
+
+    sourceFile = file;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      sourceDataURL = e.target.result;
+      originalImg.src = sourceDataURL;
+      origSize.textContent = formatBytes(file.size);
+
+      // Show the image area
+      dropZone.classList.add('has-image');
+      dropZone.innerHTML = '';
+      imageArea.classList.add('visible');
+
+      // Once the image loads, render compressed version
+      originalImg.onload = function() {
+        renderCompressed();
+      };
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ─── Quality slider ───
+  qualitySlider.addEventListener('input', function() {
+    qualityVal.textContent = this.value + '%';
+    renderCompressed();
+  });
+
+  // ─── Format change ───
+  formatSelect.addEventListener('change', renderCompressed);
+
+  // ─── Render compressed ───
+  function renderCompressed() {
+    if (!sourceDataURL) return;
+
+    const fmt  = formatSelect.value;
+    const q    = parseInt(qualitySlider.value, 10) / 100;
+    const img  = new Image();
+    img.onload = function() {
+      // Use the ORIGINAL natural dimensions for canvas
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (!w || !h) { sizeGuess.textContent = '—'; return; }
+
+      const canvas = document.createElement('canvas');
+      canvas.width  = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+
+      // For PNG quality arg is ignored, but we still pass it
+      const mimeType = fmt;
+      canvas.toBlob(function(blob) {
+        if (!blob) return;
+        currentBlob = blob;
+
+        // Update compressed preview
+        const url = URL.createObjectURL(blob);
+        compressedImg.src = url;
+        // Clean up old object URL on next load
+        compressedImg.onload = function() {
+          URL.revokeObjectURL(url);
+        };
+
+        // Update info
+        const compressedKB = blob.size;
+        const originalKB   = sourceFile.size;
+        const diff = originalKB - compressedKB;
+        compSize.textContent = formatBytes(compressedKB);
+        if (diff >= 0) {
+          const pct = originalKB > 0 ? ((diff / originalKB) * 100) : 0;
+          savings.textContent = `-${pct.toFixed(1)}% (${formatBytes(diff)})`;
+          savings.style.color = '#3fb950';
+        } else {
+          const pct = originalKB > 0 ? ((Math.abs(diff) / originalKB) * 100) : 0;
+          savings.textContent = `+${pct.toFixed(1)}% larger (${formatBytes(Math.abs(diff))})`;
+          savings.style.color = '#f85149';
+        }
+        sizeGuess.textContent = formatBytes(compressedKB);
+        // Show bar fill proportional to compression ratio
+        if (originalKB > 0) {
+          const fill = Math.min(100, (compressedKB / originalKB) * 100);
+          sizeGuessBar.value = fill;
+        }
+
+        downloadBtn.disabled = false;
+      }, mimeType, q);
+    };
+    // Load from source data URL (the original, not the compressed img)
+    img.src = sourceDataURL;
+  }
+
+  // ─── Download ───
+  downloadBtn.addEventListener('click', function() {
+    if (!currentBlob) return;
+    const ext = formatSelect.value.split('/')[1];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(currentBlob);
+    a.download = `compressed.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  });
+
+  // ─── Reset ───
+  resetLink.addEventListener('click', function() {
+    resetUI();
+  });
+
+  function resetUI() {
+    imageArea.classList.remove('visible');
+    dropZone.classList.remove('has-image');
+    dropZone.innerHTML = `
+      <div class="drop-icon">🖼️</div>
+      <div class="drop-label">Drag &amp; drop an image here</div>
+      <div class="drop-hint">or click to browse · PNG, JPEG, WebP</div>
+    `;
+    // Re-append the file input since innerHTML cleared it
+    dropZone.appendChild(fileInput);
+    sourceFile = null;
+    sourceDataURL = null;
+    currentBlob = null;
+    downloadBtn.disabled = true;
+    origSize.textContent = '—';
+    compSize.textContent = '—';
+    savings.textContent  = '—';
+    sizeGuess.textContent = '—';
+    sizeGuessBar.value = 0;
+    qualitySlider.value = 80;
+    qualityVal.textContent = '80%';
+    formatSelect.value = 'image/jpeg';
+    setSplit(50);
+  }
+
+  // ─── Drag & Drop ───
+  dropZone.addEventListener('click', function(e) {
+    // Only click-to-browse when in empty state (no image loaded)
+    if (!imageArea.classList.contains('visible')) {
+      fileInput.click();
+    }
+  });
+
+  fileInput.addEventListener('change', function(e) {
+    if (e.target.files.length > 0) handleFile(e.target.files[0]);
+  });
+
+  let dragCounter = 0;
+
+  dropZone.addEventListener('dragenter', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter++;
+    dropZone.classList.add('dragover');
+  });
+  dropZone.addEventListener('dragleave', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter--;
+    if (dragCounter === 0) dropZone.classList.remove('dragover');
+  });
+  dropZone.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  dropZone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter = 0;
+    dropZone.classList.remove('dragover');
+
+    // If we already have an image loaded, ignore drops — user must click "start over"
+    if (imageArea.classList.contains('visible')) return;
+
+    if (e.dataTransfer.files.length > 0) {
+      handleFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  // Also allow drops on document body to handle accidental drops outside drop zone
+  document.addEventListener('dragover', function(e) { e.preventDefault(); });
+  document.addEventListener('drop', function(e) { e.preventDefault(); });
+
+  // ─── Helpers ───
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+    return (bytes/(1024*1024)).toFixed(2) + ' MB';
+  }
+
+  // Initial split position
+  setSplit(50);
+  downloadBtn.disabled = true;
+
+  // ─── Handle window resize for split ───
+  // (no-op: split handle uses percentage so it adapts automatically)
+
+})();
+</script>
+</body>
+</html>
