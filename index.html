@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Local Image Compressor &amp; Format Converter</title>
+<title>Image Compressor · Batch</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -12,7 +12,7 @@
     display: flex; flex-direction: column; align-items: center;
   }
   .app {
-    max-width: 1000px; width: 100%; padding: 24px 16px;
+    max-width: 1100px; width: 100%; padding: 24px 16px;
   }
   h1 {
     font-size: 26px; font-weight: 600; margin-bottom: 4px;
@@ -30,92 +30,95 @@
   }
   #dropZone:hover { border-color: #58a6ff; background: #1c2128; }
   #dropZone.dragover { border-color: #58a6ff; background: #1c2128; }
-  #dropZone.has-image {
-    padding: 0; border-color: #30363d; cursor: default;
-    background: transparent; border-style: solid;
+  #dropZone.has-images {
+    padding: 20px 24px; border-style: solid; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
   }
+  #dropZone.has-images .drop-icon { font-size: 28px; }
+  #dropZone.has-images .drop-label { margin-top: 0; }
+  #dropZone.has-images .drop-hint { display: none; }
   .drop-icon { font-size: 42px; line-height: 1; color: #58a6ff; }
   .drop-label { font-size: 15px; margin-top: 12px; }
   .drop-hint { font-size: 12px; color: #8b949e; margin-top: 6px; }
   #fileInput { display: none; }
 
-  /* ── Image Display ── */
-  .image-area { display: none; margin-top: 20px; }
-  .image-area.visible { display: block; }
+  /* ── Gallery ── */
+  #gallery { display: none; margin-top: 20px; }
+  #gallery.visible { display: block; }
 
-  .split-container {
-    position: relative; width: 100%; overflow: hidden;
-    border-radius: 10px; background: #0d1117;
-    border: 1px solid #30363d; user-select: none;
+  .gallery-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px;
   }
-  .split-images {
-    position: relative; width: 100%; height: 0; padding-bottom: 66.67%;
-    background: repeating-conic-gradient(#1c2128 0% 25%, #0d1117 0% 50%) 0 0 / 24px 24px;
+  .gallery-header .file-count { font-size: 14px; color: #8b949e; font-weight: 500; }
+  .gallery-header .add-more {
+    font-size: 12px; color: #58a6ff; cursor: pointer; text-decoration: none;
   }
-  .split-images img {
+  .gallery-header .add-more:hover { text-decoration: underline; }
+
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+  }
+
+  .gallery-card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+    overflow: hidden; position: relative;
+    transition: border-color .2s;
+  }
+  .gallery-card:hover { border-color: #58a6ff; }
+
+  .card-thumb-wrap {
+    position: relative; width: 100%; padding-bottom: 75%;
+    background: repeating-conic-gradient(#1c2128 0% 25%, #0d1117 0% 50%) 0 0 / 16px 16px;
+  }
+  .card-thumb-wrap img {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     object-fit: contain;
   }
-  #originalWrap {
-    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    overflow: hidden; resize: none; z-index: 2;
-  }
-  #originalImg { display: block; }
-  #compressedImg { z-index: 1; }
-
-  /* ── Split Labels ── */
-  .split-label {
-    position: absolute; bottom: 10px; z-index: 11;
-    font-size: 11px; font-weight: 600; padding: 3px 10px;
-    border-radius: 4px; letter-spacing: .03em;
-    pointer-events: none; user-select: none;
-  }
-  .label-left {
-    left: 10px;
-    background: rgba(13,17,23,.75); color: #58a6ff;
+  .card-status {
+    position: absolute; top: 6px; right: 6px;
+    font-size: 10px; font-weight: 600; padding: 2px 8px;
+    border-radius: 4px; background: rgba(13,17,23,.8);
     backdrop-filter: blur(4px);
   }
-  .label-right {
-    right: 10px;
-    background: rgba(13,17,23,.75); color: #3fb950;
-    backdrop-filter: blur(4px);
-  }
+  .card-status.pending { color: #8b949e; }
+  .card-status.compressing { color: #d29922; }
+  .card-status.done { color: #3fb950; }
+  .card-status.error { color: #f85149; }
 
-  /* ── Slider Handle ── */
-  .split-handle {
-    position: absolute; top: 0; bottom: 0; left: 50%; width: 4px;
-    background: #fff; cursor: ew-resize; z-index: 10;
-    transform: translateX(-50%);
-    box-shadow: 0 0 6px rgba(0,0,0,.6);
+  .card-body { padding: 10px 12px 12px; }
+  .card-filename {
+    font-size: 12px; font-weight: 500; color: #e6edf3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-bottom: 4px;
   }
-  .split-handle::before {
-    content: '⟷'; position: absolute; top: 50%; left: 50%;
-    transform: translate(-50%,-50%);
-    background: #fff; color: #0d1117; font-size: 12px; font-weight: 700;
-    width: 28px; height: 28px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 0 8px rgba(0,0,0,.5);
-  }
+  .card-sizes { font-size: 11px; color: #8b949e; line-height: 1.5; }
+  .card-sizes .orig { color: #58a6ff; }
+  .card-sizes .comp { color: #3fb950; }
+  .card-sizes .savings { color: #d29922; font-weight: 600; }
+  .card-sizes .savings.negative { color: #f85149; }
 
-  /* ── Info Bar ── */
-  .info-bar {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 12px 0 8px; font-size: 13px; color: #8b949e;
-    flex-wrap: wrap; gap: 4px 12px;
+  .card-dl {
+    display: none; margin-top: 8px; width: 100%;
+    background: #21262d; color: #e6edf3; border: 1px solid #30363d;
+    border-radius: 6px; padding: 6px; font-size: 12px; cursor: pointer;
+    text-align: center; transition: background .15s;
   }
-  .info-bar .original-size { color: #58a6ff; }
-  .info-bar .compressed-size { color: #3fb950; }
-  .info-bar .savings { color: #d29922; font-weight: 600; }
+  .card-dl:hover { background: #30363d; }
+  .card-dl.visible { display: block; }
 
   /* ── Controls ── */
   .controls {
     display: grid; grid-template-columns: 1fr 1fr;
     gap: 14px; background: #161b22; border-radius: 10px;
     padding: 18px 20px; border: 1px solid #30363d;
-    margin-top: 12px;
+    margin-top: 16px;
   }
   .control-group { display: flex; flex-direction: column; gap: 6px; }
-  .control-group.full-width { grid-column: 1 / -1; }
+  .control-group.full { grid-column: 1 / -1; }
+
   .control-group label {
     font-size: 12px; font-weight: 500; color: #8b949e;
     text-transform: uppercase; letter-spacing: .04em;
@@ -136,8 +139,8 @@
     width: 16px; height: 16px; border-radius: 50%;
     background: #58a6ff; cursor: pointer; border: none;
   }
+
   .val { font-size: 13px; color: #e6edf3; min-width: 40px; font-weight: 600; text-align: right; }
-  .val.bytes { min-width: 64px; font-size: 12px; color: #8b949e; font-weight: 400; }
 
   select {
     background: #0d1117; color: #e6edf3; border: 1px solid #30363d;
@@ -145,6 +148,22 @@
     cursor: pointer; outline: none;
   }
   select:focus { border-color: #58a6ff; }
+
+  .resize-row {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .resize-row input[type="number"] {
+    width: 80px; background: #0d1117; color: #e6edf3;
+    border: 1px solid #30363d; border-radius: 6px;
+    padding: 5px 8px; font-size: 13px; outline: none;
+  }
+  .resize-row input[type="number"]:focus { border-color: #58a6ff; }
+  .resize-row input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+  .resize-row label.check {
+    font-size: 12px; color: #8b949e; text-transform: none; letter-spacing: 0;
+    display: flex; align-items: center; gap: 4px; cursor: pointer;
+  }
+  .resize-row label.check input { accent-color: #58a6ff; }
 
   .btn {
     grid-column: 1 / -1;
@@ -154,20 +173,41 @@
   }
   .btn:hover { background: #2ea043; }
   .btn:disabled { opacity: .4; cursor: not-allowed; background: #238636; }
+  .btn.btn-zip { background: #1f6feb; }
+  .btn.btn-zip:hover { background: #388bfd; }
+  .btn.btn-zip:disabled { background: #1f6feb; }
 
-  /* ── Reset Link ── */
-  .reset-link {
-    text-align: center; margin-top: 14px;
-  }
+  /* ── Reset ── */
+  .reset-link { text-align: center; margin-top: 14px; }
   .reset-link a {
     color: #8b949e; font-size: 12px; cursor: pointer; text-decoration: none;
   }
   .reset-link a:hover { color: #58a6ff; text-decoration: underline; }
 
+  /* ── Batch progress bar ── */
+  .batch-progress {
+    display: none; grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+  .batch-progress.visible { display: block; }
+  .batch-progress .bar-track {
+    width: 100%; height: 6px; background: #30363d; border-radius: 3px; overflow: hidden;
+  }
+  .batch-progress .bar-fill {
+    height: 100%; width: 0%; background: #58a6ff; border-radius: 3px;
+    transition: width .3s ease;
+  }
+  .batch-progress .bar-label {
+    font-size: 11px; color: #8b949e; margin-top: 4px;
+    display: flex; justify-content: space-between;
+  }
+
   /* ── Responsive ── */
   @media (max-width: 600px) {
     .controls { grid-template-columns: 1fr; }
     h1 { font-size: 20px; }
+    .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+    .resize-row input[type="number"] { width: 70px; }
   }
 </style>
 </head>
@@ -177,45 +217,44 @@
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
     Image Compressor
   </h1>
-  <p class="subtitle">100% local · everything stays in your RAM · <span>no uploads</span></p>
+  <p class="subtitle">100% local · batch process · <span>no uploads</span></p>
 
   <!-- Drop Zone -->
   <div id="dropZone">
     <div class="drop-icon">🖼️</div>
-    <div class="drop-label">Drag &amp; drop an image here</div>
-    <div class="drop-hint">or click to browse · PNG, JPEG, WebP</div>
-    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp">
+    <div class="drop-label">Drag &amp; drop images here</div>
+    <div class="drop-hint">or click to browse · PNG, JPEG, WebP · drop multiple</div>
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" multiple>
   </div>
 
-  <!-- Image Area (shown after drop) -->
-  <div class="image-area" id="imageArea">
-    <div class="split-container">
-      <div class="split-images" id="splitImages">
-        <div id="originalWrap">
-          <img id="originalImg" alt="Original" draggable="false">
-          <span class="split-label label-left">Original</span>
-        </div>
-        <img id="compressedImg" alt="Compressed preview" draggable="false">
-        <span class="split-label label-right">Compressed</span>
-        <div class="split-handle" id="splitHandle"></div>
-      </div>
+  <!-- Gallery (shown after drop) -->
+  <div id="gallery">
+    <div class="gallery-header">
+      <span class="file-count" id="fileCount">0 images</span>
+      <a class="add-more" id="addMoreLink">+ Add more</a>
     </div>
+    <div class="gallery-grid" id="galleryGrid"></div>
 
-    <div class="info-bar">
-      <span>Original: <span class="original-size" id="origSize">—</span></span>
-      <span>Compressed: <span class="compressed-size" id="compSize">—</span></span>
-      <span>Savings: <span class="savings" id="savings">—</span></span>
-    </div>
-
+    <!-- Controls -->
     <div class="controls">
+      <div class="batch-progress" id="batchProgress">
+        <div class="bar-track"><div class="bar-fill" id="batchBarFill"></div></div>
+        <div class="bar-label">
+          <span id="batchStatus">Ready</span>
+          <span id="batchCount">0 / 0</span>
+        </div>
+      </div>
+
       <div class="control-group">
-        <label>Format</label>
+        <label>Output Format</label>
         <select id="formatSelect">
           <option value="image/jpeg">JPEG</option>
           <option value="image/png">PNG</option>
           <option value="image/webp">WebP</option>
+          <option value="image/avif">AVIF</option>
         </select>
       </div>
+
       <div class="control-group">
         <label>Quality</label>
         <div class="row">
@@ -223,17 +262,23 @@
           <span class="val" id="qualityVal">80%</span>
         </div>
       </div>
-      <div class="control-group full-width">
-        <label>Estimated output size</label>
-        <div class="row">
-          <input type="range" id="sizeGuessBar" min="0" max="100" value="0" disabled>
-          <span class="val bytes" id="sizeGuess">—</span>
+
+      <div class="control-group full">
+        <label>Resize (optional — leave blank for original size)</label>
+        <div class="resize-row">
+          <input type="number" id="maxWidth" placeholder="Width" min="1">
+          <span style="color:#8b949e">×</span>
+          <input type="number" id="maxHeight" placeholder="Height" min="1">
+          <label class="check"><input type="checkbox" id="maintainRatio" checked> Lock ratio</label>
+          <span style="color:#8b949e;font-size:11px">max dimensions, scales down only</span>
         </div>
       </div>
-      <button class="btn" id="downloadBtn">⬇ Download Compressed Image</button>
+
+      <button class="btn" id="compressBtn">⚡ Compress All</button>
+      <button class="btn btn-zip" id="downloadZipBtn" disabled>📦 Download All as ZIP</button>
     </div>
 
-    <div class="reset-link"><a id="resetLink">← Start over with a different image</a></div>
+    <div class="reset-link"><a id="resetLink">← Start over</a></div>
   </div>
 </div>
 
@@ -244,243 +289,28 @@
   // ─── DOM refs ───
   const dropZone        = document.getElementById('dropZone');
   const fileInput       = document.getElementById('fileInput');
-  const imageArea       = document.getElementById('imageArea');
-  const originalImg     = document.getElementById('originalImg');
-  const originalWrap    = document.getElementById('originalWrap');
-  const compressedImg   = document.getElementById('compressedImg');
-  const splitHandle     = document.getElementById('splitHandle');
-  const splitImages     = document.getElementById('splitImages');
+  const gallery         = document.getElementById('gallery');
+  const galleryGrid     = document.getElementById('galleryGrid');
+  const fileCount       = document.getElementById('fileCount');
+  const addMoreLink     = document.getElementById('addMoreLink');
   const formatSelect    = document.getElementById('formatSelect');
   const qualitySlider   = document.getElementById('qualitySlider');
   const qualityVal      = document.getElementById('qualityVal');
-  const origSize        = document.getElementById('origSize');
-  const compSize        = document.getElementById('compSize');
-  const savings         = document.getElementById('savings');
-  const sizeGuessBar    = document.getElementById('sizeGuessBar');
-  const sizeGuess       = document.getElementById('sizeGuess');
-  const downloadBtn     = document.getElementById('downloadBtn');
+  const maxWidth        = document.getElementById('maxWidth');
+  const maxHeight       = document.getElementById('maxHeight');
+  const maintainRatio   = document.getElementById('maintainRatio');
+  const compressBtn     = document.getElementById('compressBtn');
+  const downloadZipBtn  = document.getElementById('downloadZipBtn');
   const resetLink       = document.getElementById('resetLink');
+  const batchProgress   = document.getElementById('batchProgress');
+  const batchBarFill    = document.getElementById('batchBarFill');
+  const batchStatus     = document.getElementById('batchStatus');
+  const batchCount      = document.getElementById('batchCount');
 
   // ─── State ───
-  let sourceFile   = null;   // the original File
-  let sourceDataURL = null;  // data: URL of original
-  let currentBlob  = null;   // latest compressed blob
-
-  // ─── Split slider ───
-  let isDragging = false;
-
-  function setSplit(pct) {
-    pct = Math.max(5, Math.min(95, pct));
-    splitHandle.style.left = pct + '%';
-    originalWrap.style.clipPath = `inset(0 ${100-pct}% 0 0)`;
-  }
-
-  function onSplitStart(e) {
-    isDragging = true;
-    const rect = splitImages.getBoundingClientRect();
-    const onMove = (ev) => {
-      if (!isDragging) return;
-      const x = (ev.clientX || ev.touches?.[0]?.clientX) - rect.left;
-      setSplit((x / rect.width) * 100);
-    };
-    const onEnd = () => { isDragging = false; };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onEnd, { once: true });
-    document.addEventListener('touchmove', onMove, { passive: true });
-    document.addEventListener('touchend', onEnd, { once: true });
-  }
-
-  splitHandle.addEventListener('mousedown', onSplitStart);
-  splitHandle.addEventListener('touchstart', onSplitStart, { passive: true });
-
-  // ─── File handling ───
-  function handleFile(file) {
-    if (!file || !file.type.match(/^(image\/jpeg|image\/png|image\/webp)$/)) {
-      alert('Please drop a PNG, JPEG, or WebP image.');
-      return;
-    }
-
-    sourceFile = file;
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      sourceDataURL = e.target.result;
-      originalImg.src = sourceDataURL;
-      origSize.textContent = formatBytes(file.size);
-
-      // Show the image area
-      dropZone.classList.add('has-image');
-      dropZone.innerHTML = '';
-      imageArea.classList.add('visible');
-
-      // Once the image loads, render compressed version
-      originalImg.onload = function() {
-        renderCompressed();
-      };
-    };
-    reader.readAsDataURL(file);
-  }
-
-  // ─── Quality slider ───
-  qualitySlider.addEventListener('input', function() {
-    qualityVal.textContent = this.value + '%';
-    renderCompressed();
-  });
-
-  // ─── Format change ───
-  formatSelect.addEventListener('change', renderCompressed);
-
-  // ─── Render compressed ───
-  function renderCompressed() {
-    if (!sourceDataURL) return;
-
-    const fmt  = formatSelect.value;
-    const q    = parseInt(qualitySlider.value, 10) / 100;
-    const img  = new Image();
-    img.onload = function() {
-      // Use the ORIGINAL natural dimensions for canvas
-      const w = img.naturalWidth;
-      const h = img.naturalHeight;
-      if (!w || !h) { sizeGuess.textContent = '—'; return; }
-
-      const canvas = document.createElement('canvas');
-      canvas.width  = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-
-      // For PNG quality arg is ignored, but we still pass it
-      const mimeType = fmt;
-      canvas.toBlob(function(blob) {
-        if (!blob) return;
-        currentBlob = blob;
-
-        // Update compressed preview
-        const url = URL.createObjectURL(blob);
-        compressedImg.src = url;
-        // Clean up old object URL on next load
-        compressedImg.onload = function() {
-          URL.revokeObjectURL(url);
-        };
-
-        // Update info
-        const compressedKB = blob.size;
-        const originalKB   = sourceFile.size;
-        const diff = originalKB - compressedKB;
-        compSize.textContent = formatBytes(compressedKB);
-        if (diff >= 0) {
-          const pct = originalKB > 0 ? ((diff / originalKB) * 100) : 0;
-          savings.textContent = `-${pct.toFixed(1)}% (${formatBytes(diff)})`;
-          savings.style.color = '#3fb950';
-        } else {
-          const pct = originalKB > 0 ? ((Math.abs(diff) / originalKB) * 100) : 0;
-          savings.textContent = `+${pct.toFixed(1)}% larger (${formatBytes(Math.abs(diff))})`;
-          savings.style.color = '#f85149';
-        }
-        sizeGuess.textContent = formatBytes(compressedKB);
-        // Show bar fill proportional to compression ratio
-        if (originalKB > 0) {
-          const fill = Math.min(100, (compressedKB / originalKB) * 100);
-          sizeGuessBar.value = fill;
-        }
-
-        downloadBtn.disabled = false;
-      }, mimeType, q);
-    };
-    // Load from source data URL (the original, not the compressed img)
-    img.src = sourceDataURL;
-  }
-
-  // ─── Download ───
-  downloadBtn.addEventListener('click', function() {
-    if (!currentBlob || !sourceFile) return;
-    const ext  = formatSelect.value.split('/')[1];
-    const name = sourceFile.name.replace(/\.[^.]+$/, '') + '.' + ext;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(currentBlob);
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(a.href);
-  });
-
-  // ─── Reset ───
-  resetLink.addEventListener('click', function() {
-    resetUI();
-  });
-
-  function resetUI() {
-    imageArea.classList.remove('visible');
-    dropZone.classList.remove('has-image');
-    dropZone.innerHTML = `
-      <div class="drop-icon">🖼️</div>
-      <div class="drop-label">Drag &amp; drop an image here</div>
-      <div class="drop-hint">or click to browse · PNG, JPEG, WebP</div>
-    `;
-    // Re-append the file input since innerHTML cleared it
-    dropZone.appendChild(fileInput);
-    sourceFile = null;
-    sourceDataURL = null;
-    currentBlob = null;
-    downloadBtn.disabled = true;
-    origSize.textContent = '—';
-    compSize.textContent = '—';
-    savings.textContent  = '—';
-    sizeGuess.textContent = '—';
-    sizeGuessBar.value = 0;
-    qualitySlider.value = 80;
-    qualityVal.textContent = '80%';
-    formatSelect.value = 'image/jpeg';
-    setSplit(50);
-  }
-
-  // ─── Drag & Drop ───
-  dropZone.addEventListener('click', function(e) {
-    // Only click-to-browse when in empty state (no image loaded)
-    if (!imageArea.classList.contains('visible')) {
-      fileInput.click();
-    }
-  });
-
-  fileInput.addEventListener('change', function(e) {
-    if (e.target.files.length > 0) handleFile(e.target.files[0]);
-  });
-
-  let dragCounter = 0;
-
-  dropZone.addEventListener('dragenter', function(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    dragCounter++;
-    dropZone.classList.add('dragover');
-  });
-  dropZone.addEventListener('dragleave', function(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    dragCounter--;
-    if (dragCounter === 0) dropZone.classList.remove('dragover');
-  });
-  dropZone.addEventListener('dragover', function(e) {
-    e.preventDefault();
-    e.stopPropagation();
-  });
-  dropZone.addEventListener('drop', function(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    dragCounter = 0;
-    dropZone.classList.remove('dragover');
-
-    // If we already have an image loaded, ignore drops — user must click "start over"
-    if (imageArea.classList.contains('visible')) return;
-
-    if (e.dataTransfer.files.length > 0) {
-      handleFile(e.dataTransfer.files[0]);
-    }
-  });
-
-  // Also allow drops on document body to handle accidental drops outside drop zone
-  document.addEventListener('dragover', function(e) { e.preventDefault(); });
-  document.addEventListener('drop', function(e) { e.preventDefault(); });
+  let entries = [];         // {id, file, dataURL, thumbURL, compressedBlob, status, error}
+  let allCompressed = false;
+  let idCounter = 0;
 
   // ─── Helpers ───
   function formatBytes(bytes) {
@@ -489,13 +319,554 @@
     return (bytes/(1024*1024)).toFixed(2) + ' MB';
   }
 
-  // Initial split position
-  setSplit(50);
-  downloadBtn.disabled = true;
+  function getExt(mime) {
+    return mime.split('/')[1]; // 'jpeg', 'png', 'webp', 'avif'
+  }
 
-  // ─── Handle window resize for split ───
-  // (no-op: split handle uses percentage so it adapts automatically)
+  function swapExt(filename, newExt) {
+    const base = filename.replace(/\.[^.]+$/, '');
+    // Handle .jpeg → .jpg mapping
+    const ext = newExt === 'jpeg' ? 'jpg' : newExt;
+    return base + '.' + ext;
+  }
 
+  // Uniqueify filenames for ZIP (handle collisions)
+  function uniqueNames(names) {
+    const seen = new Map();
+    return names.map(n => {
+      if (!seen.has(n)) { seen.set(n, 1); return n; }
+      const count = seen.get(n) + 1;
+      seen.set(n, count);
+      const dot = n.lastIndexOf('.');
+      if (dot === -1) return n + ' (' + count + ')';
+      return n.slice(0, dot) + ' (' + count + ')' + n.slice(dot);
+    });
+  }
+
+  // ─── CRC32 (for ZIP) ───
+  const crcTable = (function() {
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let j = 0; j < 8; j++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c;
+    }
+    return t;
+  })();
+
+  function crc32(data) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < data.length; i++) crc = crcTable[(crc ^ data[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  // ─── Deflate via CompressionStream ───
+  async function deflateRaw(data) {
+    const cs = new CompressionStream('deflate-raw');
+    const writer = cs.writable.getWriter();
+    writer.write(data);
+    writer.close();
+    const reader = cs.readable.getReader();
+    const chunks = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+    }
+    const total = chunks.reduce((s, c) => s + c.length, 0);
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) { out.set(c, off); off += c.length; }
+    return out;
+  }
+
+  // ─── ZIP builder ───
+  async function buildZip(entriesArr) {
+    // entriesArr: [{name, blob}]
+    const names = uniqueNames(entriesArr.map(e => e.name));
+    const files = await Promise.all(entriesArr.map(async (e, i) => {
+      const buf = await e.blob.arrayBuffer();
+      const data = new Uint8Array(buf);
+      const compressed = await deflateRaw(data);
+      const crc = crc32(data);
+      return { name: names[i], data, compressed, crc, usize: data.length, csize: compressed.length };
+    }));
+
+    const localHeaders = [];
+    const centralEntries = [];
+    let offset = 0;
+
+    for (const f of files) {
+      const nameEnc = new TextEncoder().encode(f.name);
+      const nameLen = nameEnc.length;
+
+      // Local file header
+      const lh = new ArrayBuffer(30 + nameLen);
+      const lv = new DataView(lh);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);        // version needed
+      lv.setUint16(6, 0, true);         // flags
+      lv.setUint16(8, 8, true);         // deflate
+      lv.setUint16(10, 0, true);        // mod time
+      lv.setUint16(12, 0, true);        // mod date
+      lv.setUint32(14, f.crc, true);
+      lv.setUint32(18, f.csize, true);
+      lv.setUint32(22, f.usize, true);
+      lv.setUint16(26, nameLen, true);
+      lv.setUint16(28, 0, true);        // extra field length
+      new Uint8Array(lh, 30).set(nameEnc);
+
+      localHeaders.push({ header: lh, data: f.compressed });
+
+      // Central directory entry
+      const ch = new ArrayBuffer(46 + nameLen);
+      const cv = new DataView(ch);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);        // version made by
+      cv.setUint16(6, 20, true);        // version needed
+      cv.setUint16(8, 0, true);         // flags
+      cv.setUint16(10, 8, true);        // deflate
+      cv.setUint16(12, 0, true);        // mod time
+      cv.setUint16(14, 0, true);        // mod date
+      cv.setUint32(16, f.crc, true);
+      cv.setUint32(20, f.csize, true);
+      cv.setUint32(24, f.usize, true);
+      cv.setUint16(28, nameLen, true);
+      cv.setUint16(30, 0, true);        // extra field length
+      cv.setUint16(32, 0, true);        // comment length
+      cv.setUint16(34, 0, true);        // disk start
+      cv.setUint16(36, 0, true);        // internal attrs
+      cv.setUint32(38, 0, true);        // external attrs
+      cv.setUint32(42, offset, true);   // local header offset
+      new Uint8Array(ch, 46).set(nameEnc);
+      centralEntries.push(ch);
+
+      offset += lh.byteLength + f.csize;
+    }
+
+    const centralOffset = offset;
+    const centralSize = centralEntries.reduce((s, e) => s + e.byteLength, 0);
+
+    // End of central directory
+    const eocd = new ArrayBuffer(22);
+    const ev = new DataView(eocd);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);           // disk #
+    ev.setUint16(6, 0, true);           // disk with central dir
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, centralOffset, true);
+    ev.setUint16(20, 0, true);          // comment length
+
+    const parts = [];
+    for (const lh of localHeaders) { parts.push(lh.header); parts.push(lh.data); }
+    for (const ce of centralEntries) parts.push(ce);
+    parts.push(eocd);
+
+    return new Blob(parts, { type: 'application/zip' });
+  }
+
+  // ─── Render gallery ───
+  function renderGallery() {
+    galleryGrid.innerHTML = '';
+    for (const e of entries) {
+      const card = document.createElement('div');
+      card.className = 'gallery-card';
+      card.dataset.id = e.id;
+
+      card.innerHTML = `
+        <div class="card-thumb-wrap">
+          <img src="${e.thumbURL}" alt="${e.file.name}" draggable="false">
+          <span class="card-status ${e.status}">${statusLabel(e)}</span>
+        </div>
+        <div class="card-body">
+          <div class="card-filename" title="${e.file.name}">${e.file.name}</div>
+          <div class="card-sizes">
+            <span class="orig">${formatBytes(e.file.size)}</span>
+            ${e.compressedBlob ? ' → <span class="comp">' + formatBytes(e.compressedBlob.size) + '</span>' : ''}
+            ${e.compressedBlob ? ' <span class="savings' + (e.savingsPct < 0 ? ' negative' : '') + '">' + savingsText(e) + '</span>' : ''}
+          </div>
+          <button class="card-dl${e.compressedBlob ? ' visible' : ''}" data-id="${e.id}">⬇ Download</button>
+        </div>
+      `;
+
+      // Individual download
+      card.querySelector('.card-dl').addEventListener('click', function(ev) {
+        ev.stopPropagation();
+        const entry = entries.find(x => x.id === parseInt(this.dataset.id));
+        if (entry && entry.compressedBlob) downloadSingle(entry);
+      });
+
+      galleryGrid.appendChild(card);
+    }
+
+    updateCount();
+    updateButtons();
+  }
+
+  function statusLabel(e) {
+    switch (e.status) {
+      case 'pending': return '⏳ Pending';
+      case 'compressing': return '🔄 Compressing';
+      case 'done': return '✅ Done';
+      case 'error': return '❌ Error';
+      default: return '';
+    }
+  }
+
+  function savingsText(e) {
+    if (!e.compressedBlob) return '';
+    const pct = e.savingsPct;
+    return (pct >= 0 ? '−' : '+') + Math.abs(pct).toFixed(1) + '%';
+  }
+
+  function updateCard(id) {
+    const card = galleryGrid.querySelector(`[data-id="${id}"]`);
+    if (!card) return;
+    const e = entries.find(x => x.id === id);
+    if (!e) return;
+    const statusEl = card.querySelector('.card-status');
+    const sizesEl  = card.querySelector('.card-sizes');
+    const dlBtn    = card.querySelector('.card-dl');
+
+    statusEl.className = 'card-status ' + e.status;
+    statusEl.textContent = statusLabel(e);
+
+    if (e.compressedBlob) {
+      sizesEl.innerHTML = `
+        <span class="orig">${formatBytes(e.file.size)}</span> → <span class="comp">${formatBytes(e.compressedBlob.size)}</span>
+        <span class="savings${e.savingsPct < 0 ? ' negative' : ''}">${savingsText(e)}</span>
+      `;
+      dlBtn.classList.add('visible');
+    }
+  }
+
+  function updateCount() {
+    const total = entries.length;
+    const done = entries.filter(e => e.status === 'done').length;
+    const errs = entries.filter(e => e.status === 'error').length;
+    let txt = total + ' image' + (total !== 1 ? 's' : '');
+    if (done > 0) txt += ' · ' + done + ' compressed';
+    if (errs > 0) txt += ' · ' + errs + ' error' + (errs !== 1 ? 's' : '');
+    fileCount.textContent = txt;
+  }
+
+  function updateButtons() {
+    const pending = entries.filter(e => e.status === 'pending' || e.status === 'error').length;
+    const compressing = entries.filter(e => e.status === 'compressing').length;
+    compressBtn.disabled = pending === 0 && compressing === 0;
+    compressBtn.textContent = compressing > 0
+      ? '🔄 Compressing...'
+      : '⚡ Compress All' + (pending > 0 ? ' (' + pending + ')' : '');
+    downloadZipBtn.disabled = !allCompressed || entries.length === 0;
+  }
+
+  // ─── Add files ───
+  function addFiles(fileList) {
+    const validTypes = /^image\/(jpeg|png|webp|avif)$/;
+    let added = 0;
+
+    for (const file of fileList) {
+      // Accept by MIME type or by extension fallback
+      const isImage = validTypes.test(file.type) ||
+        /\.(jpe?g|png|webp|avif)$/i.test(file.name);
+
+      if (!isImage) continue;
+
+      // Deduplicate by name + size
+      if (entries.some(e => e.file.name === file.name && e.file.size === file.size)) continue;
+
+      const id = ++idCounter;
+      const objURL = URL.createObjectURL(file);
+
+      const entry = {
+        id,
+        file,
+        dataURL: null,     // set after readAsDataURL
+        thumbURL: objURL,  // immediate thumbnail
+        compressedBlob: null,
+        status: 'pending',
+        savingsPct: 0,
+        error: null,
+      };
+
+      // Also load as data URL for canvas processing
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        entry.dataURL = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+
+      entries.push(entry);
+      added++;
+    }
+
+    if (added > 0) {
+      allCompressed = false;
+      dropZone.classList.add('has-images');
+      // Compact drop zone text
+      dropZone.querySelector('.drop-label').textContent = 'Drop more images or click to browse';
+      dropZone.querySelector('.drop-hint').style.display = 'none';
+      gallery.classList.add('visible');
+      renderGallery();
+    }
+  }
+
+  // ─── Compress all ───
+  async function compressAll() {
+    const toCompress = entries.filter(e => e.status === 'pending' || e.status === 'error');
+    if (toCompress.length === 0) return;
+
+    const total = toCompress.length;
+    allCompressed = false;
+    compressBtn.disabled = true;
+    downloadZipBtn.disabled = true;
+
+    batchProgress.classList.add('visible');
+    batchBarFill.style.width = '0%';
+    batchStatus.textContent = 'Compressing...';
+
+    let doneCount = 0;
+
+    // Process sequentially so we don't overwhelm the browser
+    for (const entry of toCompress) {
+      entry.status = 'compressing';
+      updateCard(entry.id);
+      updateButtons();
+
+      try {
+        await compressOne(entry);
+        entry.status = 'done';
+        doneCount++;
+      } catch (err) {
+        entry.status = 'error';
+        entry.error = err.message;
+        doneCount++;
+      }
+
+      updateCard(entry.id);
+      batchBarFill.style.width = ((doneCount / total) * 100) + '%';
+      batchCount.textContent = doneCount + ' / ' + total;
+      updateCount();
+    }
+
+    allCompressed = true;
+    batchStatus.textContent = 'All done';
+    batchCount.textContent = doneCount + ' / ' + total;
+    compressBtn.disabled = false;
+    updateButtons();
+
+    // Hide progress bar after 3s
+    setTimeout(() => {
+      batchProgress.classList.remove('visible');
+    }, 3000);
+  }
+
+  function compressOne(entry) {
+    return new Promise((resolve, reject) => {
+      if (!entry.dataURL) {
+        // If dataURL not ready yet, schedule retry
+        setTimeout(() => compressOne(entry).then(resolve).catch(reject), 100);
+        return;
+      }
+
+      const fmt = formatSelect.value;
+      const q   = parseInt(qualitySlider.value, 10) / 100;
+
+      const img = new Image();
+      img.onload = function() {
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        if (!w || !h) { reject(new Error('Invalid image dimensions')); return; }
+
+        // Apply resize if specified
+        const mw = parseInt(maxWidth.value, 10);
+        const mh = parseInt(maxHeight.value, 10);
+        if (mw > 0 || mh > 0) {
+          const ratio = w / h;
+          if (mw > 0 && w > mw) { w = mw; h = Math.round(w / ratio); }
+          if (mh > 0 && h > mh) { h = mh; w = Math.round(h * ratio); }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width  = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        canvas.toBlob(function(blob) {
+          if (!blob) { reject(new Error('Encoding failed')); return; }
+          entry.compressedBlob = blob;
+          entry.savingsPct = entry.file.size > 0
+            ? ((entry.file.size - blob.size) / entry.file.size) * 100
+            : 0;
+          resolve();
+        }, fmt, q);
+      };
+      img.onerror = function() { reject(new Error('Failed to decode image')); };
+      img.src = entry.dataURL;
+    });
+  }
+
+  // ─── Download single ───
+  function downloadSingle(entry) {
+    if (!entry.compressedBlob) return;
+    const ext = getExt(formatSelect.value);
+    const name = swapExt(entry.file.name, ext);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(entry.compressedBlob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  }
+
+  // ─── Download all as ZIP ───
+  async function downloadAllZip() {
+    const done = entries.filter(e => e.status === 'done' && e.compressedBlob);
+    if (done.length === 0) return;
+
+    const ext = getExt(formatSelect.value);
+    const zipEntries = done.map(e => ({
+      name: swapExt(e.file.name, ext),
+      blob: e.compressedBlob,
+    }));
+
+    downloadZipBtn.disabled = true;
+    downloadZipBtn.textContent = '⏳ Creating ZIP...';
+
+    try {
+      const zipBlob = await buildZip(zipEntries);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(zipBlob);
+      a.download = 'compressed-images.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+    } catch (err) {
+      alert('ZIP creation failed: ' + err.message);
+    }
+
+    downloadZipBtn.disabled = false;
+    downloadZipBtn.textContent = '📦 Download All as ZIP';
+  }
+
+  // ─── Reset ───
+  function resetAll() {
+    // Revoke object URLs
+    for (const e of entries) {
+      if (e.thumbURL) URL.revokeObjectURL(e.thumbURL);
+    }
+    entries = [];
+    allCompressed = false;
+    idCounter = 0;
+
+    gallery.classList.remove('visible');
+    dropZone.classList.remove('has-images');
+    dropZone.querySelector('.drop-label').textContent = 'Drag & drop images here';
+    dropZone.querySelector('.drop-hint').style.display = '';
+    galleryGrid.innerHTML = '';
+    fileCount.textContent = '0 images';
+    batchProgress.classList.remove('visible');
+    compressBtn.disabled = true;
+    compressBtn.textContent = '⚡ Compress All';
+    downloadZipBtn.disabled = true;
+    downloadZipBtn.textContent = '📦 Download All as ZIP';
+    qualitySlider.value = 80;
+    qualityVal.textContent = '80%';
+    formatSelect.value = 'image/jpeg';
+    maxWidth.value = '';
+    maxHeight.value = '';
+    maintainRatio.checked = true;
+  }
+
+  // ─── Event: quality slider ───
+  qualitySlider.addEventListener('input', function() {
+    qualityVal.textContent = this.value + '%';
+  });
+
+  // ─── Event: format change — update ZIP button hint ───
+  formatSelect.addEventListener('change', function() {
+    downloadZipBtn.textContent = '📦 Download All as ' + getExt(this.value).toUpperCase() + ' ZIP';
+  });
+
+  // ─── Event: resize auto-fill ratio ───
+  function onResizeInput() {
+    if (!maintainRatio.checked || entries.length === 0) return;
+    // We'll auto-fill height when width changes, and vice versa
+    // This is done live per-image during compressOne, no auto-fill needed here
+  }
+
+  maxWidth.addEventListener('input', onResizeInput);
+  maxHeight.addEventListener('input', onResizeInput);
+
+  // ─── Event: compress button ───
+  compressBtn.addEventListener('click', compressAll);
+
+  // ─── Event: download ZIP ───
+  downloadZipBtn.addEventListener('click', downloadAllZip);
+
+  // ─── Event: reset ───
+  resetLink.addEventListener('click', resetAll);
+
+  // ─── Event: add more ───
+  addMoreLink.addEventListener('click', function() {
+    fileInput.click();
+  });
+
+  // ─── Drop Zone: click to browse ───
+  dropZone.addEventListener('click', function() {
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', function(e) {
+    if (e.target.files.length > 0) {
+      addFiles(e.target.files);
+    }
+    // Reset so same file can be re-selected
+    fileInput.value = '';
+  });
+
+  // ─── Drag & Drop ───
+  let dragCounter = 0;
+
+  dropZone.addEventListener('dragenter', function(e) {
+    e.preventDefault(); e.stopPropagation();
+    dragCounter++;
+    dropZone.classList.add('dragover');
+  });
+
+  dropZone.addEventListener('dragleave', function(e) {
+    e.preventDefault(); e.stopPropagation();
+    dragCounter--;
+    if (dragCounter === 0) dropZone.classList.remove('dragover');
+  });
+
+  dropZone.addEventListener('dragover', function(e) {
+    e.preventDefault(); e.stopPropagation();
+  });
+
+  dropZone.addEventListener('drop', function(e) {
+    e.preventDefault(); e.stopPropagation();
+    dragCounter = 0;
+    dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) {
+      addFiles(e.dataTransfer.files);
+    }
+  });
+
+  // Prevent accidental drops on body
+  document.addEventListener('dragover', function(e) { e.preventDefault(); });
+  document.addEventListener('drop', function(e) { e.preventDefault(); });
+
+  // ─── Init ───
+  compressBtn.disabled = true;
+  downloadZipBtn.textContent = '📦 Download All as ZIP';
+
+  console.log('🖼️ Image Compressor · Batch mode ready');
 })();
 </script>
 </body>
