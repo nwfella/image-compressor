@@ -12,9 +12,10 @@ A private, local-first batch image compressor that processes everything in your 
 
 - **Batch processing** — Drop multiple images at once (or add more later). Process them all with one click.
 - **Gallery grid** — See all loaded images with thumbnails, sizes, and per-card status.
-- **Drag & drop** — Drop PNG, JPEG, WebP, or AVIF images onto the zone (or click to browse, multi-select supported)
+- **Drag & drop** — Drop PNG, JPEG, WebP, AVIF, BMP, or GIF images onto the zone (or click to browse, multi-select supported)
 - **Quality slider** — 1% to 100% with live file size comparison per image
-- **Format conversion** — Convert between JPEG, PNG, WebP, and **AVIF** on the fly
+- **Format conversion** — Convert between JPEG, PNG, WebP, AVIF, and BMP on the fly
+- **Broad input support** — Accepts PNG, JPEG, WebP, AVIF, BMP, and GIF (GIF decodes the first frame)
 - **Resize controls** — Set max width/height with aspect-ratio lock (scales down only)
 - **Download all as ZIP** — One click downloads all compressed images in a single ZIP file, built entirely client-side with no dependencies
 - **Individual download** — Download each compressed image separately from its card
@@ -35,7 +36,7 @@ A private, local-first batch image compressor that processes everything in your 
 
 Single `.html` file — **zero dependencies, zero build tools, zero frameworks**.
 
-- **Encoding:** [HTML5 Canvas API](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API) (`canvas.toBlob()`) for JPEG, PNG, WebP, and AVIF
+- **Encoding:** [HTML5 Canvas API](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API) (`canvas.toBlob()`) for JPEG, PNG, WebP, AVIF, and BMP
 - **ZIP generation:** Hand-rolled from scratch — CRC32 table, `CompressionStream` (deflate-raw), local file headers (0x04034b50), central directory (0x02014b50), EOCD record (0x06054b50)
 - **Gallery:** Pure CSS grid with `object-fit: contain` thumbnails
 

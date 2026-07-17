@@ -223,8 +223,8 @@
   <div id="dropZone">
     <div class="drop-icon">🖼️</div>
     <div class="drop-label">Drag &amp; drop images here</div>
-    <div class="drop-hint">or click to browse · PNG, JPEG, WebP · drop multiple</div>
-    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" multiple>
+    <div class="drop-hint">or click to browse · PNG, JPEG, WebP, AVIF, BMP, GIF · drop multiple</div>
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp,image/gif" multiple>
   </div>
 
   <!-- Gallery (shown after drop) -->
@@ -252,7 +252,9 @@
           <option value="image/png">PNG</option>
           <option value="image/webp">WebP</option>
           <option value="image/avif">AVIF</option>
+          <option value="image/bmp">BMP (uncompressed)</option>
         </select>
+        <span style="font-size:10px;color:#8b949e;grid-column:1/-1;margin-top:-4px">⚠️ AVIF requires Chrome 85+ / Firefox 93+ &middot; BMP output is lossless but large</span>
       </div>
 
       <div class="control-group">
@@ -320,7 +322,7 @@
   }
 
   function getExt(mime) {
-    return mime.split('/')[1]; // 'jpeg', 'png', 'webp', 'avif'
+    return mime.split('/')[1]; // 'jpeg', 'png', 'webp', 'avif', 'bmp'
   }
 
   function swapExt(filename, newExt) {
@@ -564,13 +566,13 @@
 
   // ─── Add files ───
   function addFiles(fileList) {
-    const validTypes = /^image\/(jpeg|png|webp|avif)$/;
+    const validTypes = /^image\/(jpeg|png|webp|avif|bmp|gif)$/;
     let added = 0;
 
     for (const file of fileList) {
       // Accept by MIME type or by extension fallback
       const isImage = validTypes.test(file.type) ||
-        /\.(jpe?g|png|webp|avif)$/i.test(file.name);
+        /\.(jpe?g|png|webp|avif|bmp|gif)$/i.test(file.name);
 
       if (!isImage) continue;
 
